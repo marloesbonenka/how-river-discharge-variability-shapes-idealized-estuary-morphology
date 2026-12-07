@@ -1,0 +1,34 @@
+[MorphologyFileInformation]
+    FileCreatedBy         = Deltares, FM-Suite DFlowFM Model Version 4.15.0.6553, DFlow FM Version Deltares, D-Flow FM1.2.184.b981bf9c7329808883c69399458284afcf0d887f 
+    FileCreationDate      = Tue Dec 09 2025, 09:18:20 
+    FileVersion           = 02.00                  
+[Morphology]
+    MorFac                = 100    [-]      Morphological scale factor
+    MorStt                = 720    [min]    Spin-up interval from TStart till start of morphological changes                    
+    Thresh                = 0.05   [m]      Threshold sediment thickness for transport and erosion reduction
+    MorUpd           	  = true			Update bathymetry during FLOW simulation
+    EqmBc            	  = true            Equilibrium sand concentration profile at inflow boundaries
+    SedThr                = 0.05   [m]      Minimum water depth for sediment computations                   
+    DensIn                = 0                      
+    BedUpd                = 1                      
+    CmpUpd                = 1                      
+    ISlope                = 3                      
+    AlfaBs                = 1                      
+    AlfaBn                = 1.5                    
+    Ashld                 = 0.5                   
+    Bshld                 = 0.5                    
+    Cshld                 = 0                      
+    Dshld                 = 0                      
+    CoulFri               = 0                      
+    FlFdRat               = 0                      
+    ThetaCr               = 0                      
+    IHidExp               = 1                      
+    ASKLHE                = 1                      
+    MWWJHE                = 1                      
+    Espir                 = 1                    
+    Sus                   = 1                      
+    Bed                   = 1                      
+    SusW                  = 1                      
+    BedW                  = 1                      
+    ThetSD                = 0.5   [-]      	Factor for erosion of adjacent dry cells                     
+    HMaxTH                = 0     [m]      	Max depth for variable THETSD. Set < SEDTHR to use global value only               

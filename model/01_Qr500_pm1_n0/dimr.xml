@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<dimrConfig xmlns="http://schemas.deltares.nl/dimr" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://schemas.deltares.nl/dimr http://content.oss.deltares.nl/schemas/dimr-1.0.xsd">
+  <documentation>
+    <fileVersion>1.00</fileVersion>
+    <createdBy>Deltares, Coupling Team</createdBy>
+    <creationDate>2017-02-08T13:32:38.6490749Z</creationDate>
+  </documentation>
+  <!--<control>
+          The <control> specifies the workflow of the deltaresHydro executable.
+          It indicates which components are started in which order. If the data
+          transfer is to be arranged by the main program "d_hydro", then a coupler
+          should be included.
+          The main <control> block is a sequential block; this means that each
+          component is initialized, time stepped, and finalized before the next
+          component starts.
+      <parallel>
+          Within a <parallel> tag the components are started
+          concurrently (if the mpi process ids listed per component don't overlap)
+          or executed synchronously in sequence (first all initialize, then time
+          stepping, and to conclude all finalization calls).
+      <start>
+          A <parallel> block contains exactly one <start/> component, defining the
+          start and end time of the simulation. This is the component inside
+          the <parallel> block with the smallest time step. All other
+          components must be defined with a <startGroup>.
+      <startGroup>
+          A <startGroup> should be used if a component (possibly including couplers)
+          should only be executed at a subset of simulation time steps.
+
+      For each component/coupler there will be a corresponding component/coupler
+      specification block defined below.-->
+  <control>
+    <parallel>
+      <start name="FlowFM" /> 
+    </parallel>
+  </control>
+  <component name="FlowFM">
+    <library>dflowfm</library>
+    <workingDir>.</workingDir>
+    <inputFile>FlowFM.mdu</inputFile>
+    <mpiCommunicator>DFM_COMM_DFMWORLD</mpiCommunicator>
+    <process>0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40 41 42 43 44 45 46 47</process>
+  </component>
+  <!--
+  %<waitFile> causes the process to wait until the file exists. This is used
+  for attaching to the process when debugging in parallel.
+  %
+  <waitFile>waitdimr.txt</waitFile>
+  %
+  -->
+  <!--
+  %Example of call to only waves
+    <control>
+        <start name="myD-Waves"/>
+    </control>
+
+    <component name="myD-Waves">
+        <library>wave</library>
+        <workingDir>.</workingDir>
+        <inputFile>r001.mdw</inputFile>
+    </component>
+   -->
+</dimrConfig>

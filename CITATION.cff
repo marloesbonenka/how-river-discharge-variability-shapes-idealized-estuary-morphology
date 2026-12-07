@@ -1,0 +1,39 @@
+cff-version: 1.2.0
+message: "If you use this model or code, please cite it as below, together with the associated paper."
+title: "How River Discharge Variability Shapes Idealized Estuary Morphology: model input and analysis code"
+type: software
+authors:
+  - family-names: Bonenkamp
+    given-names: Marloes
+    orcid: "https://orcid.org/0009-0009-1292-2444"
+    affiliation: "Delft University of Technology"
+  - family-names: Nienhuis
+    given-names: Jaap H.
+    affiliation: "Utrecht University"
+  - family-names: Storms
+    given-names: Joep E. A.
+    affiliation: "Delft University of Technology"
+  - family-names: Baar
+    given-names: Anne W.
+    affiliation: "Delft University of Technology"
+license: MIT
+repository-code: "https://github.com/marloesbonenka/how-river-discharge-variability-shapes-idealized-estuary-morphology"
+keywords:
+  - estuary morphology
+  - river discharge variability
+  - Delft3D-FM
+  - morphodynamic modelling
+preferred-citation:
+  type: article
+  title: "How River Discharge Variability Shapes Idealized Estuary Morphology"
+  journal: "Journal of Geophysical Research: Earth Surface"
+  authors:
+    - family-names: Bonenkamp
+      given-names: Marloes
+      orcid: "https://orcid.org/0009-0009-1292-2444"
+    - family-names: Nienhuis
+      given-names: Jaap H.
+    - family-names: Storms
+      given-names: Joep E. A.
+    - family-names: Baar
+      given-names: Anne W.

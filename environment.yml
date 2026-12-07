@@ -1,0 +1,23 @@
+name: discharge-variability-estuary
+channels:
+  - conda-forge
+dependencies:
+  - python=3.11
+  - numpy
+  - pandas
+  - scipy
+  - matplotlib
+  - cmocean
+  - xarray
+  - xugrid
+  - netcdf4
+  - dask
+  - openpyxl        # Excel input/output (global data analysis, Fig. 2)
+  # global_data_analysis/ only:
+  - seaborn
+  - cartopy
+  - h5py
+  - rasterio
+  - pip
+  - pip:
+      - dfm_tools   # reading Delft3D-FM map/his output
