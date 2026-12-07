@@ -15,39 +15,29 @@ Layout (AGU style, Calibri 8 pt, 170 mm wide):
   - Colours: one hue family per subset, dark (lowest MORFAC = reference) -> light (highest MORFAC);
     each line is labelled once, at its right end in the top row (MF = MORFAC); no legend.
 
-Bed-level population per x-bin: same as fig05_bedlevel_percentiles_pm_n.py
-(MASK_MODE 'union', channel = bed below CHANNEL_INIT_THRESHOLD at t=0 or at the snapshot).
+Bed-level population per x-bin: as in fig05_bar_channel_elevation.py (channel = bed below
+CHANNEL_INIT_THRESHOLD at t = 0 or at the snapshot).
 """
 #%% --- Imports ---
-from pathlib import Path
-import re
 import sys
+from pathlib import Path
 
 import numpy as np
 import matplotlib.pyplot as plt
-import matplotlib.colors as mcolors
 from matplotlib.ticker import MultipleLocator
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # repo root, one level up from figures/
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # repo root
 
-from functions.F_general import (
-    add_direct_labels,
-    apply_plot_style,
-    save_agu_figure,
-    setup_variability_run_context,
-    parse_restart_folder_label,
-    get_snapshot_matches_by_target_dates,
-)
-from functions.F_map_cache import cache_tag_from_bbox, load_or_update_map_cache_multi, _get_face_coords
-from functions.F_loaddata import get_stitched_map_run_paths
-from functions.F_bedlevel_percentiles import bedlevel_profiles
+import config
+from functions.bed_level_profiles import profiles_at_index
+from functions.map_output import load_map_output
+from functions.plotting import (MM_TO_IN, add_direct_labels, apply_agu_style, readable_text_color,
+                                save_agu_figure)
+from functions.run_folders import leading_number, morstt_days, scenario_runs
+from functions.time_windows import nearest_time_index
 
-#%%
-# =============================================================================
-# 0. CONFIGURATION
-# =============================================================================
-DISCHARGE = 500
-BASE_DIR = Path(r"U:\PhDNaturalRhythmEstuaries\Models\2_RiverDischargeVariability_domain45x15_Gaussian")
+#%% --- 1. SETTINGS ---
+RUN_DIR = config.MODEL_OUTPUT_DIR / 'Q500_MORFAC'   # <MorFac>_MF_Qr500_pm5_n4[.<job id>]
 
 # Subsets: (morphological time [yr], MORFAC values compared at that time)
 SUBSETS = [
@@ -64,8 +54,7 @@ SUBSET_COLORS = [
 T0 = np.datetime64('2025-01-01')   # start of the map time axis (hydrodynamic time)
 DAYS_PER_YEAR = 365.25             # for converting elapsed days to (fractional) years
 
-# Bed-level population / binning: identical to fig05_bedlevel_percentiles_pm_n.py
-MASK_MODE = 'union'
+# Bed-level population / binning: identical to fig05_bar_channel_elevation.py
 CHANNEL_INIT_THRESHOLD = 2.2       # channel = bed below this [m]
 X_BINS = np.arange(20000, 45000, 1000)   # 1 km bins, 20-44 km
 X_KM = 0.5 * (X_BINS[:-1] + X_BINS[1:]) / 1000
@@ -83,68 +72,25 @@ LABEL_ROW = 0   # row (index into ROW_SPECS) whose panels carry the direct MF la
 XTICK_STEP_KM = 5
 YTICK_STEP_M = 2
 
-# Cache settings
-CACHE_BBOX = [1, 1, 45000, 15000]  # xmin, ymin, xmax, ymax
-CACHE_TAG = None
-APPEND_TIMESTEPS = True
-APPEND_VARIABLES = True
-
 # --- AGU figure sizing ---
-MM_TO_IN = 1 / 25.4
 FIGURE_WIDTH_MM = 170
 FIGURE_HEIGHT_MM = 138
 FONT_SIZE = 8
 LINE_WIDTH = 1.0
 
-apply_plot_style('AGU', font_size=FONT_SIZE, title_delta=0)
+apply_agu_style(font_size=FONT_SIZE, title_delta=0)
 
 TMOR = r'$T_{\mathrm{mor}}$'
 
-#%%
-# =============================================================================
-# 1. RUN CONTEXT
-# =============================================================================
-run_context = setup_variability_run_context(BASE_DIR, discharge=DISCHARGE, MORFAC=True)
-
-base_path = run_context['base_path']
-assessment_dir = run_context['cache_dir']
-timed_out_dir = run_context['timed_out_dir']
-model_folders = run_context['model_folders']
-
-OUTPUT_DIR = base_path / 'output_plots' / 'bedlevel_percentiles_morfac'
-OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-
-
-def _morfac_from_folder(folder_name):
-    """MORFAC = leading number of the run folder name, e.g. '100_MF_Qr500_pm5_n4' -> 100."""
-    return int(parse_restart_folder_label(folder_name)[1].split('_')[0])
-
-
-def _morstt_days(run_folder):
-    """MorStt (spin-up before morphological change) from FlowFM.mor, in days (0 if absent)."""
-    mor_file = run_folder / 'FlowFM.mor'
-    if mor_file.exists():
-        m = re.search(r'^\s*MorStt\s*=\s*([\d.eE+-]+)', mor_file.read_text(errors='ignore'), re.MULTILINE)
-        if m:
-            return float(m.group(1)) / (60 * 24)   # MorStt is in minutes
-    return 0.0
-
-
+#%% --- 2. RUN FOLDERS ---
 # MORFAC -> (run folder, T_mor of its subset)
 mf_wanted = {mf: t_mor for t_mor, mfs in SUBSETS for mf in mfs}
-folder_by_mf = {}
-for folder in model_folders:
-    mf = _morfac_from_folder(folder.name)
-    if mf in mf_wanted:
-        folder_by_mf[mf] = folder
+folder_by_mf = {leading_number(f.name): f for f in scenario_runs(RUN_DIR) if leading_number(f.name) in mf_wanted}
 missing = sorted(set(mf_wanted) - set(folder_by_mf))
 if missing:
     print(f"[WARNING] No run folder found for MORFAC {missing}")
 
-#%%
-# =============================================================================
-# 2. LOAD DATA + PROFILES AT T_mor
-# =============================================================================
+#%% --- 3. PROFILES AT T_mor ---
 results = {}   # {mf: {'profs': {metric: array}, 'date': datetime64, 't_hyd': yr, 't_mor_eff': yr}}
 
 for mf, folder in sorted(folder_by_mf.items()):
@@ -156,47 +102,20 @@ for mf, folder in sorted(folder_by_mf.items()):
         target_date = T0 + np.timedelta64(int(round(t_hyd_target * DAYS_PER_YEAR * 24)), 'h')
     print(f"\nProcessing: {folder.name}  (MORFAC {mf}, T_mor {t_mor} yr -> T_hyd {t_hyd_target:g} yr = {target_date})")
 
-    run_paths = get_stitched_map_run_paths(
-        base_path=base_path,
-        folder_name=folder.name,
-        timed_out_dir=timed_out_dir,
-        analyze_noisy=False,
-    )
-    if not run_paths:
-        run_paths = [base_path / folder.name]
-
-    ds = load_or_update_map_cache_multi(
-        cache_dir=assessment_dir,
-        folder_name=folder.name,
-        run_paths=run_paths,
-        var_names=['mesh2d_mor_bl'],
-        bbox=CACHE_BBOX,
-        append_time=APPEND_TIMESTEPS,
-        append_vars=APPEND_VARIABLES,
-        cache_tag=cache_tag_from_bbox(CACHE_BBOX, CACHE_TAG),
-    )
-    if ds is None:
-        print(f"  Skipping {folder.name}: no data cached.")
-        continue
-
+    ds = load_map_output(folder, ['mesh2d_mor_bl'])
     try:
-        times = ds.time.values
+        times = np.asarray(ds.time.values, dtype='datetime64[ns]')
         if np.datetime64(times[-1], 'h') < target_date - np.timedelta64(9 * 24, 'h'):
             print(f"  [WARNING] Run ends at {times[-1]}, before target {target_date}; "
                   f"using its last timestep.")
-        _, ts_idx, actual_dt = get_snapshot_matches_by_target_dates(times, [target_date])[0]
-
-        face_x, face_y = _get_face_coords(ds)
-        width_mask = (face_y >= Y_RANGE[0]) & (face_y <= Y_RANGE[1])
-        init_bl = ds['mesh2d_mor_bl'].isel(time=0).values.copy()
-        bed_now = ds['mesh2d_mor_bl'].isel(time=ts_idx).values.copy()
-        profs, _ = bedlevel_profiles(bed_now, init_bl, face_x, face_y, width_mask, X_BINS, METRICS,
-                                     MASK_MODE, threshold=CHANNEL_INIT_THRESHOLD)
+        ts_idx = nearest_time_index(times, target_date)
+        actual_dt = times[ts_idx]
+        profs = profiles_at_index(ds, ts_idx, METRICS, X_BINS, Y_RANGE, CHANNEL_INIT_THRESHOLD)
     finally:
         ds.close()
 
     t_hyd_days = (np.datetime64(actual_dt, 's') - np.datetime64(T0, 's')) / np.timedelta64(1, 'D')
-    t_mor_eff = max(t_hyd_days - _morstt_days(base_path / folder.name), 0.0) * mf / DAYS_PER_YEAR
+    t_mor_eff = max(t_hyd_days - morstt_days(folder), 0.0) * mf / DAYS_PER_YEAR
     results[mf] = {'profs': profs, 'date': actual_dt,
                    't_hyd': t_hyd_days / DAYS_PER_YEAR, 't_mor_eff': t_mor_eff}
     print(f"  Snapshot {np.datetime_as_string(actual_dt, unit='D')} (index {ts_idx} of {len(times)}): "
@@ -223,28 +142,9 @@ for t_mor, mfs in SUBSETS:
                          f"{np.nanmean(dz):+.2f}")
         print(f"  T_mor {t_mor:>3} yr, MF {mf:>3} vs MF {ref:>3} | " + " | ".join(parts))
 
-#%%
-# =============================================================================
-# 3. FIGURE
-# =============================================================================
-MF_COLOR = {}
-for (_, mfs), colors in zip(SUBSETS, SUBSET_COLORS):
-    MF_COLOR.update(dict(zip(sorted(mfs), colors)))
-
-
-def _label_color(color, min_contrast=3.0):
-    """Line colour for the direct label, darkened until it reaches min_contrast (WCAG) on white."""
-    rgb = np.array(mcolors.to_rgb(color))
-    for _ in range(20):
-        lin = np.where(rgb <= 0.04045, rgb / 12.92, ((rgb + 0.055) / 1.055) ** 2.4)
-        if 1.05 / (lin @ [0.2126, 0.7152, 0.0722] + 0.05) >= min_contrast:
-            break
-        rgb = rgb * 0.92
-    return tuple(rgb)
-
-
-def _mf_label(mf):
-    return f'MF {mf}'
+#%% --- 4. FIGURE ---
+MF_COLOR = {mf: color for (_, mfs), colors in zip(SUBSETS, SUBSET_COLORS)
+            for mf, color in zip(sorted(mfs), colors)}
 
 n_rows, n_cols = len(ROW_SPECS), len(SUBSETS)
 fig, axes = plt.subplots(
@@ -278,14 +178,13 @@ for r, (metric, row_label) in enumerate(ROW_SPECS):
 # Drawn after all panels, so the shared y-limits are final. No legend.
 for c, (_, mfs) in enumerate(SUBSETS):
     metric = ROW_SPECS[LABEL_ROW][0]
-    curves = [(X_KM, results[mf]['profs'][metric], _mf_label(mf), _label_color(MF_COLOR[mf]))
+    curves = [(X_KM, results[mf]['profs'][metric], f'MF {mf}', readable_text_color(MF_COLOR[mf]))
               for mf in mfs if mf in results]
     add_direct_labels(axes[LABEL_ROW, c], curves, min_sep_frac=0.11, x_offset=8, boxed=False)
 
 fig.align_ylabels(axes[:, 0])
 
-save_name = f"AGU_bedlevel_percentiles_morfac_Q{DISCHARGE}_pm5_n4_{MASK_MODE}"
-save_agu_figure(fig, OUTPUT_DIR / save_name)
+save_agu_figure(fig, config.FIGURES_DIR / Path(__file__).stem)
 plt.show()
 
 # %%

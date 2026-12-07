@@ -23,7 +23,8 @@ FlowFM_[0-9][0-9][0-9][0-9].mdu
 *.log
 DFM_*/
 
-# Figures and caches written by the scripts
+# Tables, figures and caches written by the scripts (config.RESULTS_DIR)
+results/
 *.png
 *.pdf
 cached_data/

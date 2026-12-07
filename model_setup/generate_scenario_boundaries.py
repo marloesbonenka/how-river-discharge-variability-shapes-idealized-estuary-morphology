@@ -1,0 +1,143 @@
+"""
+Delft3D-FM River Boundary Condition Generation Script
+Author: Marloes Bonenkamp
+Date: Janaury 15, 2026
+Description: Generates the river boundary conditions (.bc) of the discharge-variability scenarios
+             of the paper: a constant base flow with n_peaks Gaussian discharge pulses per year of
+             peak ratio R_peak = Q_peak / Q_mean, at equal annual mean discharge. The discharge is
+             distributed over the four river boundary cells with a weak sinusoidal perturbation.
+             Includes checks for cell-to-cell difference limit, preservation of the sinusoidal
+             pattern, and total mean discharge.
+
+             Run once per mean discharge (total_discharge = 250, 500, 1000). For each scenario a
+             folder <output_dir>/<scenario name>/ is created with the four .bc files and the
+             intermediate CSV files (boundaryfiles_csv/). Then run assemble_scenario_runs.py to
+             combine them with the reference model in model/01_Qr500_pm1_n0/.
+"""
+
+#%% Load packages
+import os
+import sys
+from datetime import datetime
+
+#%% Repo root on the path, for functions/
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # repo root
+
+# Load functions to create Delft3D-FM boundary files
+from functions.river_hydrographs import generate_river_discharges_fm_gaussian
+from functions.bc_files import convert_csv_folder_to_bc
+from functions.discharge_scenario_plots import (
+    plot_discharge_scenarios_first_year,
+    plot_normalized_discharge_variability_one_case,
+    compute_scenario_metrics,
+)
+
+#%% Configuration settings
+total_discharge = 500                   # Mean river discharge in m³/s: 250, 500 or 1000
+REF_DATE = datetime(2001, 1, 1)         # RefDate of FlowFM.mdu
+nyears = 52                             # Length of the generated timeseries (longer than the 6-year simulation)
+duration_min    = 365.25 * 24 * 60 * nyears               # Total timeseries duration in minutes
+time_step_rcel  = 1440                                  # Time step for variations over consecutive river cells in minutes, to force bar formation
+# MORFAC sensitivity runs (Fig. S1): same pm5_n4 scenario, with REF_DATE = datetime(2025, 1, 1) and
+# nyears = 102, so that the runs with a low MORFAC have enough hydrodynamic time.
+
+# Grid of model/01_Qr500_pm1_n0 (D3D4_grid_domain45x15_net.nc)
+grid_info = {
+    'nx': 99,                                           # Number of sea basin cells in x-direction (m-direction)
+    'ny': 141,                                          # Number of sea basin cells in y-direction (n-direction)
+    'river_cells': [
+        (395, 72),
+        (395, 71),
+        (395, 70),
+        (395, 69)
+    ]
+}
+
+# Output directory for the generated scenarios (default: <repo>/model_runs/bc_Q<total_discharge>)
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+output_dir = os.path.join(REPO_ROOT, "model_runs", f"bc_Q{total_discharge}")
+
+os.makedirs(output_dir, exist_ok=True)
+
+#%%
+# Shared parameters injected into every scenario dict at runtime
+_shared = {
+    "total_discharge": total_discharge,
+    "duration_min":    duration_min,
+    "time_step":       time_step_rcel,
+    "cycle_days":      365,   # length of repeating Gaussian pattern in days (365 = 1 year)
+}
+
+# --- Gaussian variability scenarios (peak_ratio x n_peaks) ---
+# Q = 500 m3/s: all fourteen scenarios. Q = 250 and 1000 m3/s: constant + n_peaks = 3 series.
+scenarios_all = [
+    {"name": f"01_Qr{total_discharge}_pm1_n0",  "peak_ratio": 1.0, "n_peaks": 0},
+    {"name": f"02_Qr{total_discharge}_pm2_n1",  "peak_ratio": 2,   "n_peaks": 1},
+    {"name": f"03_Qr{total_discharge}_pm3_n5",  "peak_ratio": 3,   "n_peaks": 5},
+    {"name": f"04_Qr{total_discharge}_pm3_n1",  "peak_ratio": 3,   "n_peaks": 1},
+    {"name": f"05_Qr{total_discharge}_pm5_n1",  "peak_ratio": 5,   "n_peaks": 1},
+    {"name": f"06_Qr{total_discharge}_pm4_n3",  "peak_ratio": 4,   "n_peaks": 3},
+    {"name": f"07_Qr{total_discharge}_pm3_n4",  "peak_ratio": 3,   "n_peaks": 4},
+    {"name": f"08_Qr{total_discharge}_pm2_n6",  "peak_ratio": 2,   "n_peaks": 6},
+    {"name": f"09_Qr{total_discharge}_pm5_n3",  "peak_ratio": 5,   "n_peaks": 3},
+    {"name": f"10_Qr{total_discharge}_pm3_n3",  "peak_ratio": 3,   "n_peaks": 3},
+    {"name": f"11_Qr{total_discharge}_pm2_n3",  "peak_ratio": 2,   "n_peaks": 3},
+    {"name": f"12_Qr{total_discharge}_pm5_n4",  "peak_ratio": 5,   "n_peaks": 4},
+    {"name": f"13_Qr{total_discharge}_pm4_n4",  "peak_ratio": 4,   "n_peaks": 4},
+    {"name": f"14_Qr{total_discharge}_pm2_n4",  "peak_ratio": 2,   "n_peaks": 4},
+]
+if total_discharge == 500:
+    scenarios = scenarios_all
+else:
+    scenarios = [s for s in scenarios_all if s["n_peaks"] in (0, 3)]
+
+generate_fn   = generate_river_discharges_fm_gaussian
+bc_prefix     = f"Qr{total_discharge}_inflow_sinuous_Gaussian"
+
+#%%
+scenario_csv_paths = {}
+
+for scenario in scenarios:
+    params        = {**_shared, **scenario}
+    scenario_dir  = os.path.join(output_dir, scenario["name"])
+    boundary_dir  = os.path.join(scenario_dir, "boundaryfiles_csv")
+    os.makedirs(boundary_dir, exist_ok=True)
+
+    generate_fn(
+        grid_info=grid_info,
+        params=params,
+        output_dir=boundary_dir,
+        start_date_str='2024-01-01 00:00:00'
+    )
+
+    convert_csv_folder_to_bc(
+        csv_dir=boundary_dir,
+        output_prefix=bc_prefix,
+        reference_date=REF_DATE,
+        output_dir=scenario_dir,
+    )
+
+    scenario_csv_paths[scenario["name"]] = os.path.join(boundary_dir, "discharge_cumulative.csv")
+
+print("Finished --> CSV and .bc files generated successfully!")
+
+#%% --- Plot first year of generated scenarios ---
+plots_dir = os.path.join(output_dir, "plots_river_bct")
+
+plot_discharge_scenarios_first_year(
+    scenario_csv_paths,
+    plots_dir,
+    output_filename=f"discharge_scenarios_Qr{total_discharge}_first_year.png",
+)
+
+plot_normalized_discharge_variability_one_case(
+    scenario_csv_paths,
+    plots_dir,
+    output_filename=f"discharge_variability_normalized_Qr{total_discharge}.png",
+)
+
+print(f"Plots saved to: {plots_dir}")
+
+#%% --- Scenario metrics: compare CV and R_peak against observed WBMsed range ---
+df_scenario_metrics = compute_scenario_metrics(scenario_csv_paths)
+#%%
