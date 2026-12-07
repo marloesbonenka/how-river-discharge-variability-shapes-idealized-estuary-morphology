@@ -4,7 +4,7 @@ Dynamic equilibrium: the net sediment export at the seaward section equals the n
 plus the river supply, i.e. net export (seaward section) = river supply (landward section),
 so there is no net storage in between.
 
-Source: the his file, NOT the map file. D-Flow FM stores per observation cross-section the
+Source: his file. D-Flow FM stores per observation cross-section the
 CUMULATIVE bed-load transport (cross_section_bedload_sediment_transport, kg, hourly). It is
 accumulated on the flow links that update the bed and already includes MorFac, so a flux
 over any interval is the difference of two stored numbers (no map-based reconstruction).
