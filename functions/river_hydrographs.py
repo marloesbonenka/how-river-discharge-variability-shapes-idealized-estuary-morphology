@@ -141,6 +141,10 @@ def generate_river_discharges_fm_gaussian_phased(grid_info, params, output_dir, 
         Day-of-year (0-based) at which the FIRST Gaussian peak is centred.
         Subsequent peaks are evenly spaced after this one.
         Default: same as the original function (segment / 2).
+    snap_centers_to_days : bool
+        Round the peak centres to whole days (default True). False keeps the
+        fractional centres of an earlier version of this function, used for the
+        boundary files of dhr_05_Qr500_pm5_n1_peak (see generate_peakflow_boundaries.py).
 
     All other params and the output file format are identical to
     generate_river_discharges_fm_gaussian.
@@ -189,7 +193,9 @@ def generate_river_discharges_fm_gaussian_phased(grid_info, params, output_dir, 
             t0_first = float(first_peak_day)
 
         # Snap centers to integer days (same reason as in generate_river_discharges_fm_gaussian)
-        event_centers = [int(round((t0_first + i * segment) % days_year)) for i in range(n_peaks)]
+        event_centers = [(t0_first + i * segment) % days_year for i in range(n_peaks)]
+        if params.get('snap_centers_to_days', True):
+            event_centers = [int(round(t0)) for t0 in event_centers]
 
         q_year = np.full(days_year, Q_base)
         for t0 in event_centers:

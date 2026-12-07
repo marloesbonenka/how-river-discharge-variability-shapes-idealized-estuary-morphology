@@ -116,8 +116,10 @@ These two steps reproduce the input of all 24 paper runs byte-for-byte (checked 
 
 - **Detailed-hydrodynamics runs** (Fig. 3, 7, 8d-f, 9, 10). These are 2-day hydrodynamic runs on the final bed of a scenario. Settings: restart from the final restart file (`RestartFile = FlowFM_20310101_000000_rst.nc`), `StartDateTime = 20310101000000`, `StopDateTime = 20310103000000`, `HisInterval = 60`, `MapInterval = 3600`, `MorFac = 1` and `MorStt = 0`. River discharge:
   - *mean flow* (`dhr_*_mean`): constant Q_mean, i.e. the `.bc` files of the constant scenario `01_Qr<Q>_pm1_n0`.
-  - *peak flow* (`dhr_*_peak`): `model_setup/generate_peakflow_boundaries.py`. The first Gaussian peak falls inside the 2-day window.
+  - *peak flow* (`dhr_*_peak`): `model_setup/generate_peakflow_boundaries.py`. The first Gaussian peak falls inside the 2-day window. Exception, kept to reproduce the paper: `dhr_05_Qr500_pm5_n1_peak` (Fig. 3, 8) uses the narrower peak of n_peaks = 4 (setting `PEAK_SHAPE_OVERRIDES`). It peaks at the same 2500 m³/s on day 1 but falls faster, to 2178 m³/s at the end of the run instead of 2478 m³/s.
   - *base flow* (`dhr_*_baseflow`): `model_setup/generate_baseflow_boundaries.py`, constant 0.8 Q_mean.
+
+  Both scripts read the mean-flow run folders (with their restart files) from `MODEL_INPUT_DIR` in `config.py` and write the new run folders to `model_runs/Q<Q>/detailed-hydro-run/`; the original input is only read.
 - **MORFAC sensitivity** (Fig. S1, Text S1). Scenario `12_Qr500_pm5_n4` with MORFAC = 5, 10, 50, 100, 200 and 400, compared at equal morphological time. The `.bc` files for these runs use `REF_DATE = datetime(2025, 1, 1)` and `nyears = 102` in `generate_scenario_boundaries.py`.
 - **Autogenic variability** (Fig. S2, Text S2). Three repeats of the constant Q = 500 m³/s run, each with zero-mean random noise of ±0.20 m (different seed per run) added to the initial channel bed.
 
