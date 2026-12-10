@@ -37,7 +37,7 @@ This repository contains:
 │   └── compute_tidal_metrics.py            Tidal intrusion limit and tidal prism (Fig. 10)
 ├── figures/                    One script per figure of the paper and Supporting Information
 ├── functions/                  All functions, grouped by topic (see below); the scripts define none
-├── config.py                   Paths to the model output, the WBMsed data and results/
+├── config.py                   Paths to the model output, the WBMsed data and the results folder
 ├── environment.yml             Python environment
 ├── CITATION.cff
 └── LICENSE
@@ -127,7 +127,14 @@ These two steps reproduce the input of all 24 paper runs byte-for-byte (checked 
 
 Scripts read the Delft3D-FM map and his output (`*_map.nc`, `*_his.nc`). The model output is not included in this repository because of its size. The map variables a script needs are cached per run in `<Q folder>/cached_data/` next to the run folders (`functions/map_output.py`), so a second run of a script is fast.
 
-**Paths.** All paths are set in `config.py`. Edit the defaults there, or set environment variables of the same name:
+**Paths.** All paths are set in `config.py`; its defaults are placeholders. Set them as environment variables of the same name, or in a file `config_local.py` next to `config.py` (git-ignored):
+
+```python
+LOCAL_PATHS = {
+    "MODEL_OUTPUT_DIR": r"D:\my_runs\Model_Output",
+    "RESULTS_DIR": r"D:\my_runs\figures_and_tables",
+}
+```
 
 | Setting | Content |
 | --- | --- |
@@ -135,7 +142,7 @@ Scripts read the Delft3D-FM map and his output (`*_map.nc`, `*_his.nc`). The mod
 | `MODEL_INPUT_DIR` | Run folders with `boundaryfiles_csv/` (`model_runs/` of `model_setup/` has the same layout) |
 | `AUTOGENIC_OUTPUT_DIR` | The three autogenic-variability runs |
 | `WBMSED_DIR` | WBMsed input data and `estuary_timeseries_cache.xlsx` |
-| `RESULTS_DIR` | Everything the scripts write (default `results/`): `tables/`, `figures/`, `cache/` |
+| `RESULTS_DIR` | Everything the scripts write (default `results/` in the repository, git-ignored): `tables/`, `figures/`, `cache/` |
 
 ```text
 <MODEL_OUTPUT_DIR>/
@@ -146,7 +153,7 @@ Scripts read the Delft3D-FM map and his output (`*_map.nc`, `*_his.nc`). The mod
 └── Q500_MORFAC/                        MORFAC sensitivity runs
 ```
 
-**Order.** Run the three scripts in `postprocessing/` first: they write the tables in `results/tables/` that Figs. 8, 9 and 10 read. The figure scripts write `results/figures/<script name>.png` and `.pdf`.
+**Order.** Run the three scripts in `postprocessing/` first: they write the tables in `RESULTS_DIR/tables/` that Figs. 8, 9 and 10 read. The figure scripts write `RESULTS_DIR/figures/<script name>.png` and `.pdf`.
 
 | Figure | Script | Additional input |
 | --- | --- | --- |

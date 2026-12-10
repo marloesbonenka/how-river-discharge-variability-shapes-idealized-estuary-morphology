@@ -47,6 +47,7 @@ CHANNEL_Y = 7_500           # [m] channel centre line
 
 TEXT_COLOR_SEA = "white"                # on the dark sea basin
 RIVER_COLOR = plt.cm.Blues(0.45)        # river forcing, light blue on the green floodplain
+ANNOTATION_FONT_SIZE = 10                # text at the forcing arrows (rest of the figure 8 pt)
 
 # --- AGU figure sizing (figures must be 50-170 mm wide) ---
 FIGURE_WIDTH_MM = 170
@@ -110,18 +111,21 @@ ax.xaxis.set_major_locator(MultipleLocator(5_000))
 
 arrow_style = dict(arrowstyle="-|>", lw=1.5, mutation_scale=10, shrinkA=0, shrinkB=0)
 
-# sea boundary (left): harmonic tide
+# sea boundary (left): harmonic tide, a sine wave over the arrow
 ax.annotate("", xy=(6_500, CHANNEL_Y), xytext=(500, CHANNEL_Y),
             arrowprops=dict(color=TEXT_COLOR_SEA, **arrow_style))
+wave_x = np.linspace(500, 6_000, 200)
+ax.plot(wave_x, CHANNEL_Y + 900 + 350 * np.sin(2 * np.pi * (wave_x - wave_x[0]) / 2_750),
+        color=TEXT_COLOR_SEA, lw=1.0, solid_capstyle="round")   # two tidal periods
 ax.text(1_200, CHANNEL_Y - 1_300,
         f"harmonic tide\nperiod = {tide_period_h:g} h\namplitude = {tide_amplitude_m:g} m",
-        color=TEXT_COLOR_SEA, ha="left", va="top", linespacing=1.3)
+        color=TEXT_COLOR_SEA, ha="left", va="top", linespacing=1.3, fontsize=ANNOTATION_FONT_SIZE)
 
 # river boundary (right): discharge hydrograph, flowing seaward along the channel
 ax.annotate("", xy=(40_500, CHANNEL_Y), xytext=(XLIM[1] - 300, CHANNEL_Y),
             arrowprops=dict(color=RIVER_COLOR, **arrow_style))
 ax.text(XLIM[1] - 800, CHANNEL_Y - 1_300, "river discharge\nhydrograph",
-        color=RIVER_COLOR, ha="right", va="top", linespacing=1.3)
+        color=RIVER_COLOR, ha="right", va="top", linespacing=1.3, fontsize=ANNOTATION_FONT_SIZE)
 
 cb = fig.colorbar(pc, cax=cax, extend="min")
 cb.set_label(CBAR_LABEL)

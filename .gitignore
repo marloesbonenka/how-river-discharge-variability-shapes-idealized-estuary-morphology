@@ -1,3 +1,6 @@
+# Personal paths (see config.py)
+config_local.py
+
 # Python
 __pycache__/
 *.py[cod]
