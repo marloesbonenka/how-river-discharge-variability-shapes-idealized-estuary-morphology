@@ -150,7 +150,7 @@ Scripts read the Delft3D-FM map and his output (`*_map.nc`, `*_his.nc`). The mod
 
 | Figure | Script | Additional input |
 | --- | --- | --- |
-| Fig. 1 | – | Model domain (no script in this repository) |
+| Fig. 1 | `figures/fig01_model_domain.py` | None: initial bed level and tide from `model/01_Qr500_pm1_n0/` |
 | Fig. 2 | `figures/fig02_discharge_scenarios.py` | Scenario CSVs (`MODEL_INPUT_DIR`); `estuary_timeseries_cache.xlsx` from `global_data_analysis/observed_discharge_variability.py` |
 | Fig. 3 | `figures/fig03_morphology_overview.py` | Runs `01_Qr500_pm1_n0` and `05_Qr500_pm5_n1`, and their mean-, peak- and base-flow detailed-hydro runs |
 | Fig. 4 | `figures/fig04_bed_level_maps.py` | |
