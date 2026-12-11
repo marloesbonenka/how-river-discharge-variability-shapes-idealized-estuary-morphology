@@ -2,7 +2,8 @@
 
 Per along-estuary x-bin, the 95th percentile over all timesteps and faces of the water level
 (high water) and of the bed level (bar top). Faces that are wet in fewer than
-wet_fraction_threshold of the timesteps (dry land) are left out.
+wet_fraction_threshold of the timesteps (dry land) are left out, and the water level counts
+only where the water is at least min_depth deep.
 """
 import numpy as np
 
@@ -17,8 +18,14 @@ def _percentile_finite(values, q):
     return np.percentile(values, q) if values.size else np.nan
 
 
-def accommodation_profiles(run_dir, x_edges, wet_fraction_threshold):
-    """{'p95_wl', 'p95_bl'}: p95 water and bed level per x-bin (edges x_edges [m])."""
+def accommodation_profiles(run_dir, x_edges, wet_fraction_threshold, min_depth=0.05):
+    """{'p95_wl', 'p95_bl'}: p95 water and bed level per x-bin (edges x_edges [m]).
+
+    The water level counts only where the water depth is at least min_depth [m] (default =
+    SedThr of the .mor file, the minimum depth for sediment computations): on high bar faces
+    under a film of a few cm the 'water level' is the bar top itself, which otherwise puts
+    bed-level spikes into the high-water profile (the wet/dry threshold Epshu = 0.1 mm is too
+    small to remove them)."""
     ds = load_map_output(run_dir, [WATER_LEVEL_VAR, BED_VAR])
     face_x = get_face_coords(ds)[0]
     water_level = ds[WATER_LEVEL_VAR].values
@@ -28,6 +35,7 @@ def accommodation_profiles(run_dir, x_edges, wet_fraction_threshold):
         bed = bed[np.newaxis, :]
     active = np.isfinite(water_level).mean(axis=0) >= wet_fraction_threshold
     face_x, water_level, bed = face_x[active], water_level[:, active], bed[:, active]
+    water_level = np.where(water_level - bed >= min_depth, water_level, np.nan)
 
     n_bins = len(x_edges) - 1
     out = {'p95_wl': np.full(n_bins, np.nan), 'p95_bl': np.full(n_bins, np.nan)}

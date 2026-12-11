@@ -31,6 +31,7 @@ import matplotlib.pyplot as plt
 import matplotlib.lines as mlines
 import matplotlib.patches as mpatches
 from matplotlib.ticker import MultipleLocator
+from matplotlib.transforms import ScaledTranslation
 import cmocean
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # repo root
@@ -82,7 +83,9 @@ FILL_ALPHA = 0.15
 LABEL_POS = {'peak': (38.5, (0, 4), 'right'),
              'mean': (43.0, (-6, -22), 'center'),
              'bar': (24.8, (0, -5), 'center')}
-ACCOM_LABEL_X_KM = 25.5
+ACCOM_LABEL_X_KM = 26.0       # two-line label, between bar top and high water ...
+ACCOM_LABEL_FRAC = 0.55       # ... at this fraction of the gap above the bar top (0.5 = centred)
+CBAR_A_OFFSET_PT = 20          # (a): colorbar bottom above the axes top [pt], clear of the panel title
 
 RPEAK = r'$R_{\mathrm{peak}}$'
 NPEAKS = r'$n_{\mathrm{peaks}}$'
@@ -141,9 +144,12 @@ for pm, n in EQUAL_SUPPLY_RUNS:
 #%% --- 4. FIGURE ---
 fig = plt.figure(figsize=(FIGURE_WIDTH_MM * MM_TO_IN, FIGURE_HEIGHT_MM * MM_TO_IN),
                  layout='constrained')
-sf_top, sf_bot = fig.subfigures(2, 1)
-ax_a, ax_b, ax_c = sf_top.subplots(1, 3, gridspec_kw={'width_ratios': [1.15, 1, 1]})
-ax_d, ax_e, ax_f = sf_bot.subplots(1, 3, sharey=True)
+# one 2 x 3 grid, so that the columns of both rows line up: (b, c) carry their y-label in the
+# title above the panel and the colorbar of (a) sits above it, so no extra decorations at the side
+(ax_a, ax_b, ax_c), (ax_d, ax_e, ax_f) = fig.subplots(2, 3)
+for ax in (ax_e, ax_f):
+    ax.sharey(ax_d)
+    ax.tick_params(labelleft=False)
 
 # (a) supply heatmap
 vmax = np.nanmax(grid)
@@ -165,14 +171,21 @@ ax_a.set_xticks(range(len(cols_n)), [str(n) for n in cols_n])
 ax_a.set_yticks(range(len(rows_pm)), [str(pm) for pm in rows_pm])
 ax_a.set_xlabel(f'Peaks per year {NPEAKS}')
 ax_a.set_ylabel(f'Peak ratio {RPEAK}')
-ax_a.set_title('River sediment supply', loc='left')
 ax_a.grid(False)
-cbar = sf_top.colorbar(im, ax=ax_a, pad=0.02, fraction=0.06)
+# in line with the titles of (b, c); fixed y = 1, otherwise matplotlib lifts it above the colorbar
+ax_a.set_title('River sediment supply', loc='left', y=1.0)
+# colorbar above the title: an inset of (a) shifted CBAR_A_OFFSET_PT above the axes top, so that
+# constrained layout keeps room for it (inset axes count in the panel's extent)
+cax = ax_a.inset_axes([0, 1, 1, 0.045], transform=ax_a.transAxes + ScaledTranslation(
+    0, CBAR_A_OFFSET_PT / 72, fig.dpi_scale_trans))
+cbar = fig.colorbar(im, cax=cax, orientation='horizontal')
+cax.xaxis.set_ticks_position('top')
+cax.xaxis.set_label_position('top')
 cbar.set_label('Change relative to constant [%]')
 
-# (b) bars and (c) channels along the estuary
-for ax, metric, title, ylabel in ((ax_b, 'p95', 'Bars', 'Bar level (p95 bed level) [m]'),
-                                  (ax_c, 'p5', 'Channels', 'Channel level (p5 bed level) [m]')):
+# (b) bars and (c) channels along the estuary; the y-label is in the title above the panel
+for ax, metric, title in ((ax_b, 'p95', 'Bars (p95 bed level) [m]'),
+                          (ax_c, 'p5', 'Channels (p5 bed level) [m]')):
     if metric in band:
         ax.fill_between(X_KM, *band[metric], color=ENV_COLOR, alpha=ENV_ALPHA, linewidth=0, zorder=1)
     if (1, 0) in profiles:
@@ -184,7 +197,6 @@ for ax, metric, title, ylabel in ((ax_b, 'p95', 'Bars', 'Bar level (p95 bed leve
     ax.set_xlim(X_KM[0] - 0.5, X_KM[-1] + 0.5)
     ax.xaxis.set_major_locator(MultipleLocator(XTICK_STEP_KM))
     ax.set_xlabel('Along-estuary distance [km]')
-    ax.set_ylabel(ylabel)
     ax.set_title(title, loc='left')
     ax.grid(True, color='0.9', linewidth=0.5)
 
@@ -213,6 +225,7 @@ for ax, key in zip((ax_d, ax_e, ax_f), ACCOM_PANELS):
     ax.set_title(title, loc='left')
     ax.grid(True, color='0.9', linewidth=0.5)
 ax_d.set_ylabel('Elevation [m]')
+fig.align_ylabels([ax_a, ax_d])
 
 for ax, letter in zip((ax_a, ax_b, ax_c, ax_d, ax_e, ax_f), 'abcdef'):
     ax.text(-0.02, 1.02, f'({letter})', transform=ax.transAxes, ha='right', va='bottom')
@@ -222,8 +235,8 @@ legend_handles = [mpatches.Patch(facecolor=ENV_COLOR, alpha=ENV_ALPHA, label='au
                                 label='constant')]
 legend_handles += [mlines.Line2D([], [], color=PM_COLOR[pm], linewidth=LINE_WIDTH,
                                  label=f'{RPEAK} = {pm}\n{NPEAKS} = {n}') for pm, n in EQUAL_SUPPLY_RUNS]
-# inside panel (c), bottom right
-ax_c.legend(handles=legend_handles, loc='lower right', ncol=1, frameon=False,
+# inside panel (b), top left
+ax_b.legend(handles=legend_handles, loc='upper left', ncol=1, frameon=False,
             borderaxespad=0.3, handlelength=1.6, handletextpad=0.4, labelspacing=0.2, borderpad=0.3)
 
 # Bottom row: direct labels instead of a legend. The lines are labelled once, in the
@@ -243,8 +256,10 @@ for key, y, text, color in line_labels:
 const_run = accom.get((1, 0), {}).get('constant')
 if const_run is not None:
     xq = ACCOM_LABEL_X_KM
-    y_mid = 0.5 * (value_at(ACCOM_X_KM, const_run['p95_bl'], xq) + value_at(ACCOM_X_KM, const_run['p95_wl'], xq))
-    ax_d.text(xq, y_mid, 'accommodation space', ha='center', va='center', color='0.3', fontsize=FONT_SIZE - 1)
+    y_bl, y_wl = value_at(ACCOM_X_KM, const_run['p95_bl'], xq), value_at(ACCOM_X_KM, const_run['p95_wl'], xq)
+    y_mid = y_bl + ACCOM_LABEL_FRAC * (y_wl - y_bl)
+    ax_d.text(xq, y_mid, 'accommodation\nspace', ha='center', va='center', color='0.3', fontsize=FONT_SIZE - 1,
+              linespacing=0.9)
 
 save_agu_figure(fig, config.FIGURES_DIR / Path(__file__).stem)
 plt.show()

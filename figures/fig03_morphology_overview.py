@@ -10,7 +10,7 @@ Layout (AGU style, Calibri 8 pt for all text, 170 mm wide):
       detailed-hydro runs (positive = seaward, i.e. towards decreasing x)
 (c)   sediment budget of the constant run: net bed-load export per tidal cycle at
       km20 divided by the river supply at km45 (his cross-sections), vs morphological
-      time
+      time; dashed = steady-state level (mean ratio from STEADY_FROM_YR on)
 (d)   detrended bed level at the end of the R_peak = 5 run
 (e)   net sediment transport over a tidal cycle on the final R_peak = 5 bed (detailed-hydro
       run at the constant-scenario flow): time-mean flood/ebb-signed along-flow transport
@@ -91,6 +91,7 @@ CDRYB = 1600.0              # dry bed density [kg/m3] (.sed file): kg -> m3 of b
 EQ_SEA_KM, EQ_RIVER_KM = 20, 45   # sediment budget of the estuary between these sections
 EQ_SMOOTH_YEARS = 10.0      # running mean of the per-tidal-cycle fluxes [morphological years]
 EQ_TOL = 0.10               # equilibrium: |net export - river supply| < EQ_TOL x river supply
+STEADY_FROM_YR = 200        # (c): dashed steady-state level = mean ratio from this morphological year on
 
 MORFAC_FACTOR = 100         # 6 hydrodynamic years x 100 = 600 morphological years
 
@@ -292,6 +293,26 @@ axg.set_ylabel("discharge [m$^3$/s]")
 axg.set_xlim(0, LAST_HOURS)
 axg.set_ylim(top=1.4 * axg.get_ylim()[1])   # room for the panel label above the flood peak
 axg.xaxis.set_major_locator(MultipleLocator(6))
+# direct labels for the two cross-sections (the shared legend only explains the scenario colours):
+# sea bottom left, river top right, each with a leader line in its own line style pointing to its curves
+_y0, _y1 = axg.get_ylim()
+axg.set_ylim(_y0 - 0.15 * (_y1 - _y0), _y1)   # free band below the lowest flood trough for the sea label
+_hh = np.linspace(0, LAST_HOURS, 481)
+_q20 = np.array([np.interp(_hh, *q_series[(s, 20)]) for s in SCEN])
+_q45 = np.array([np.interp(_hh, *q_series[(s, 45)]) for s in SCEN])
+_left, _right = (_hh > 0.1 * LAST_HOURS) & (_hh < 0.5 * LAST_HOURS), (_hh > 0.5 * LAST_HOURS) & (_hh < 0.9 * LAST_HOURS)
+# sea (km 20): the lowest tidal trough in the left half
+_i20 = np.flatnonzero(_left)[np.argmin(_q20.min(axis=0)[_left])]
+# river (km 45): the highest dashed line in the right half, where the solid km 20 lines leave the most room above it
+_top45 = _q45.max(axis=0)
+_room = np.where(_q20 > _top45, _q20 - _top45, np.inf).min(axis=0)
+_room = np.minimum(_room, axg.get_ylim()[1] - _top45)
+_i45 = np.flatnonzero(_right)[np.argmax(_room[_right])]
+for label, xy, xytext, ha, va, ls in (
+        ("sea (km 20)", (_hh[_i20], _q20[:, _i20].min()), (0.02, 0.04), "left", "bottom", "-"),
+        ("river (km 45)", (_hh[_i45], _top45[_i45]), (0.985, 0.95), "right", "top", (0, (3, 1.5)))):
+    axg.annotate(label, xy, xytext=xytext, textcoords="axes fraction", ha=ha, va=va,
+                 arrowprops=dict(arrowstyle="-", color="k", lw=0.6, linestyle=ls, shrinkA=1, shrinkB=0))
 panel_letter(axg, "b")
 
 # (a) one-year hydrograph of the R_peak = 5 scenario, constant level, dots at mean and peak
@@ -309,10 +330,15 @@ panel_letter(axf, "a")
 
 # (c) sediment budget of the constant run: net export at km20 / river supply at km45 per
 #     tidal cycle (running mean); the equilibrium itself is discussed in the text
-axh.plot(eq_yr, eq_export_s / eq_supply_s, color=COLOR_CONST, lw=1.0)
+eq_ratio = eq_export_s / eq_supply_s
+axh.plot(eq_yr, eq_ratio, color=COLOR_CONST, lw=1.0)
+# steady state: mean ratio from STEADY_FROM_YR on, dashed from there to the end of the run
+steady_ratio = float(np.nanmean(eq_ratio[eq_yr >= STEADY_FROM_YR]))
+print(f"  (c) steady-state net export / river supply (from {STEADY_FROM_YR} yr): {steady_ratio:.2f}")
+axh.set_xlim(0, round(eq_yr[-1], -2))
+axh.hlines(steady_ratio, STEADY_FROM_YR, axh.get_xlim()[1], colors=COLOR_CONST, linestyles="--", lw=0.8, zorder=3)
 axh.set_xlabel("morphological time [yr]")
 axh.set_ylabel("net export / river supply [–]")
-axh.set_xlim(0, round(eq_yr[-1], -2))
 axh.set_ylim(0, None)
 axh.xaxis.set_major_locator(MultipleLocator(200))
 panel_letter(axh, "c")
@@ -324,10 +350,8 @@ x_mid = (LEFT_MARGIN_IN + 0.5 * (fig_width_in - LEFT_MARGIN_IN - RIGHT_MARGIN_IN
 # R_peak = 5 entries carry the dot that marks their flow in the hydrograph (a)
 fig.legend(handles=[Line2D([], [], color=c, lw=1.0, label=s,
                            marker=None if s == "constant" else "o", ms=4, mec="white", mew=0.5)
-                    for s, (_, _, c) in SCEN_RANGE.items()]
-           + [Line2D([], [], color="k", ls="-", lw=1.0, label="sea (km 20)"),
-              Line2D([], [], color="k", ls="--", lw=1.0, label="river (km 45)")],
-           loc="upper center", bbox_to_anchor=(x_mid, 1 - 0.02 / fig_height_in), ncol=len(SCEN_RANGE) + 2,
+                    for s, (_, _, c) in SCEN_RANGE.items()],
+           loc="upper center", bbox_to_anchor=(x_mid, 1 - 0.02 / fig_height_in), ncol=len(SCEN_RANGE),
            frameon=False, handlelength=1.5, handletextpad=0.4, columnspacing=0.9, borderaxespad=0)
 
 # %% --- (d) BED LEVEL of the R_peak = 5 run at the end and (e) NET SEDIMENT TRANSPORT ---
@@ -356,7 +380,7 @@ axm = [axb, axn]
 
 cb = fig.colorbar(pc, cax=add_axes_inches(fig, LEFT_MARGIN_IN + map_w + CBAR_PAD_IN, y_bed, CBAR_W_IN, map_h))
 cb.set_label("detrended bed\nlevel [m]")
-cb_n = fig.colorbar(pc_n, cax=add_axes_inches(fig, LEFT_MARGIN_IN + map_w + CBAR_PAD_IN, y_net, CBAR_W_IN, map_h), ticks=NET_TICKS, extend="both")
+cb_n = fig.colorbar(pc_n, cax=add_axes_inches(fig, LEFT_MARGIN_IN + map_w + CBAR_PAD_IN, y_net, CBAR_W_IN, map_h), ticks=NET_TICKS)
 cb_n.set_label("net transport [m$^2$/s]")
 cb_n.ax.yaxis.set_major_formatter(FuncFormatter(lambda v, pos: "0" if v == 0 else f"{v:.0e}".replace("e-0", "e-")))
 
