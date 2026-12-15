@@ -21,7 +21,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # repo root, one l
 import config
 from functions.map_metrics import centerline_reference
 from functions.map_output import load_map_output
-from functions.plotting import MM_TO_IN, apply_agu_style, terrain_colormap
+from functions.plotting import MM_TO_IN, apply_agu_style, colorbar_extend, terrain_colormap
 from functions.run_folders import find_scenario_run
 
 #%% --- 1. SETTINGS ---
@@ -75,11 +75,11 @@ mean_cell_width_in = grid_width_in / (3 + GRID_WSPACE * 2)
 panel_width_in = mean_cell_width_in * 3 / (2 + cbar_ratio)
 panel_height_in = panel_width_in * aspect
 
-# Extra vertical room (in inches) reserved for row titles / suptitle / x-axis
+# Extra vertical room (in inches) reserved for row titles / x-axis
 # label, added on top of the panel heights so the maps themselves don't get
 # squeezed to make space for text.
 ROW_TITLE_GAP_IN = 0.30   # gap between stacked rows, for each row's subplot title
-TOP_MARGIN_IN = 0.55      # space above the top row for the figure suptitle + its own title
+TOP_MARGIN_IN = 0.25      # space above the top row for its panel titles (no figure title)
 BOTTOM_MARGIN_IN = 0.42   # space below the bottom row for x tick labels + x-axis label
 
 fig_height_in = panel_height_in * 3 + 2 * ROW_TITLE_GAP_IN + TOP_MARGIN_IN + BOTTOM_MARGIN_IN
@@ -116,6 +116,7 @@ for r, (q, pm, n) in enumerate(RIGHT_COLUMN_ROWS):
 
 #%% --- 4. PLOT EACH PANEL ---
 pc = None
+panel_pcs = []   # all panels share the colorbar
 for r, c, q, pm, n, title in panel_defs:
     ax = axes[r, c]
     folder = find_scenario_run(config.MODEL_OUTPUT_DIR / f"Q{q}", pm, n)
@@ -142,6 +143,7 @@ for r, c, q, pm, n, title in panel_defs:
     ax.set_aspect('equal')
     ax.set_xlim(ZOOM_XLIM)
     ax.set_ylim(ZOOM_YLIM)
+    panel_pcs.append(pc)
     ax.set_title(title, fontsize=8)
     # AGU panel label: lowercase letter in parentheses; a-c left column, d-f right column
     ax.text(0.985, 0.95, f"({'abcdef'[c * 3 + r]})", transform=ax.transAxes,
@@ -157,14 +159,13 @@ for r, c, q, pm, n, title in panel_defs:
         ax.tick_params(labelleft=False)
 
 #%% --- 5. SHARED COLORBAR + SAVE ---
-cbar = fig.colorbar(pc, cax=cax)
+cbar = fig.colorbar(pc, cax=cax, extend=colorbar_extend(*panel_pcs))   # triangle where any panel exceeds the scale
 cbar.set_label(CBAR_LABEL)
 
 fig.supxlabel('x [km]')
 # y label on the middle-left panel (instead of fig.supylabel at the figure edge)
 # so it sits right next to the tick labels
 axes[1, 0].set_ylabel('y [km]')
-fig.suptitle(f"{CBAR_LABEL} snapshot \u2014 {TARGET_DATE}", fontsize=9, y=0.99)
 
 save_path = config.FIGURES_DIR / f"{Path(__file__).stem}.png"
 fig.savefig(save_path, dpi=300, bbox_inches='tight', transparent=True)

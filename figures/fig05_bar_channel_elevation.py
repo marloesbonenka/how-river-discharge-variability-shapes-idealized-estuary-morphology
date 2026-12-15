@@ -72,7 +72,7 @@ RIGHT_MARGIN_IN = 0.10   # small buffer
 WSPACE_IN = 0.08         # gap between columns (shared y axis per row, no inner tick labels)
 HSPACE_IN = 0.10         # gap between rows (shared x axis, no inner tick labels)
 PANEL_ASPECT = 0.85      # panel height / width
-TOP_MARGIN_IN = 0.48     # figure suptitle + column titles
+TOP_MARGIN_IN = 0.22     # column titles (no figure title)
 XLABEL_GAP_IN = 0.27     # bottom of axes -> top of the x-axis label (room for x tick labels)
 LEGEND_GAP_IN = 0.45     # bottom of axes -> top of the legend
 BOTTOM_MARGIN_IN = 0.72  # x tick labels + x-axis label + legend
@@ -205,11 +205,6 @@ fig.legend(
     handles=legend_handles, loc='upper center', ncol=len(legend_handles),
     bbox_to_anchor=(x_mid, (BOTTOM_MARGIN_IN - LEGEND_GAP_IN) / fig_height_in),
     frameon=False, handlelength=1.8, handletextpad=0.5, columnspacing=1.2, borderaxespad=0,
-)
-
-fig.suptitle(
-    f"Bed level percentiles vs. {RPEAK} / {NPEAKS} \u2014 {TARGET_DATE} snapshot, $Q$ = {DISCHARGE} m\u00b3/s",
-    x=x_mid, y=1 - 0.04 / fig_height_in, va='top',
 )
 
 save_path = config.FIGURES_DIR / f"{Path(__file__).stem}.png"

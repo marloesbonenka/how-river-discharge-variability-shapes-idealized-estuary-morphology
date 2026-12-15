@@ -39,7 +39,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # repo root
 import config
 from functions.accommodation_space import accommodation_profiles
 from functions.bed_level_profiles import autogenic_envelope, profiles_at_date
-from functions.plotting import (MM_TO_IN, apply_agu_style, label_line, rpeak_colors,
+from functions.plotting import (MM_TO_IN, apply_agu_style, colorbar_extend, label_line, rpeak_colors,
                                 save_agu_figure, value_at)
 from functions.run_folders import parse_pm_n, scenario_runs
 
@@ -178,7 +178,7 @@ ax_a.set_title('River sediment supply', loc='left', y=1.0)
 # constrained layout keeps room for it (inset axes count in the panel's extent)
 cax = ax_a.inset_axes([0, 1, 1, 0.045], transform=ax_a.transAxes + ScaledTranslation(
     0, CBAR_A_OFFSET_PT / 72, fig.dpi_scale_trans))
-cbar = fig.colorbar(im, cax=cax, orientation='horizontal')
+cbar = fig.colorbar(im, cax=cax, orientation='horizontal', extend=colorbar_extend(im))
 cax.xaxis.set_ticks_position('top')
 cax.xaxis.set_label_position('top')
 cbar.set_label('Change relative to constant [%]')

@@ -42,7 +42,7 @@ from functions.figure_layout import add_axes_inches, corner_label, format_map, p
 from functions.map_metrics import centerline_reference
 from functions.map_output import (get_face_coords, load_map_output, nearest_face_index, sort_by_time,
                                   values_at_time)
-from functions.plotting import MM_TO_IN, apply_agu_style, terrain_colormap
+from functions.plotting import MM_TO_IN, apply_agu_style, colorbar_extend, terrain_colormap
 from functions.run_folders import find_scenario_run
 from functions.time_windows import nearest_time_index
 
@@ -201,6 +201,7 @@ row_top = [TOP_MARGIN_IN + i * (map_h + MAP_HSPACE_IN) for i in range(n_rows)]
 
 LEFT_LETTERS, RIGHT_LETTERS = "abcd", "efgh"   # left column a-d, right column e-h
 pc_init = pc_noise = pc_bed = None
+noise_pcs, bed_pcs = [], []   # panels that share the (b-d) and (e-h) colorbars
 for i, (lab, (left, right)) in enumerate(fields.items()):
     last = i == n_rows - 1
     axl = add_axes_inches(fig, x_left, row_top[i], map_w, map_h)
@@ -213,12 +214,15 @@ for i, (lab, (left, right)) in enumerate(fields.items()):
                                                        edgecolors="none", rasterized=True)
     corner_label(axl, lab)
     format_map(axl, MAP_XLIM, MAP_YLIM, show_x=last, show_y=True)
+    if i > 0:
+        noise_pcs.append(pc_noise)
     panel_letter(axl, LEFT_LETTERS[i])
 
     axr = add_axes_inches(fig, x_right, row_top[i], map_w, map_h)
     pc_bed = template.copy(data=right).ugrid.plot(ax=axr, cmap=BED_CMAP, vmin=-BED_LIM, vmax=BED_LIM,
                                                   add_colorbar=False, edgecolors="none")
     format_map(axr, MAP_XLIM, MAP_YLIM, show_x=last, show_y=False)
+    bed_pcs.append(pc_bed)
     panel_letter(axr, RIGHT_LETTERS[i])
     if i == 0:
         axl.set_title("initial bed (t = 0)", loc="center")
@@ -227,14 +231,17 @@ for i, (lab, (left, right)) in enumerate(fields.items()):
 # colorbars: (a) initial bed; (b-d) noise; (e-h) detrended bed
 cb_x_left = x_left + map_w + CBAR_PAD_IN
 cb_x_right = x_right + map_w + CBAR_PAD_IN
-cb = fig.colorbar(pc_init, cax=add_axes_inches(fig, cb_x_left, row_top[0], CBAR_W_IN, map_h))
+cb = fig.colorbar(pc_init, cax=add_axes_inches(fig, cb_x_left, row_top[0], CBAR_W_IN, map_h),
+                  extend=colorbar_extend(pc_init))   # triangles where the data exceed the scale
 cb.set_label("bed level [m]")
 cb.set_ticks([-2, 0, 2])
-cb = fig.colorbar(pc_noise, cax=add_axes_inches(fig, cb_x_left, row_top[1], CBAR_W_IN, row_top[-1] + map_h - row_top[1]))
+cb = fig.colorbar(pc_noise, cax=add_axes_inches(fig, cb_x_left, row_top[1], CBAR_W_IN, row_top[-1] + map_h - row_top[1]),
+                  extend=colorbar_extend(*noise_pcs))
 cb.set_label("perturbation [m]")
 cb.set_ticks([-NOISE_AMPLITUDE, -NOISE_AMPLITUDE / 2, 0, NOISE_AMPLITUDE / 2, NOISE_AMPLITUDE])
 cb.ax.yaxis.set_major_formatter(FuncFormatter(lambda v, pos: f"{v:g}"))
-cb = fig.colorbar(pc_bed, cax=add_axes_inches(fig, cb_x_right, row_top[0], CBAR_W_IN, row_top[-1] + map_h - row_top[0]))
+cb = fig.colorbar(pc_bed, cax=add_axes_inches(fig, cb_x_right, row_top[0], CBAR_W_IN, row_top[-1] + map_h - row_top[0]),
+                  extend=colorbar_extend(*bed_pcs))
 cb.set_label("detrended bed level [m]")
 
 # %% --- (i-k) p5 / mean / p95 along the estuary: the four runs and the +/-2 sigma envelope ---

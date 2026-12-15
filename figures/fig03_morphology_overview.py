@@ -45,7 +45,7 @@ from functions.figure_layout import add_axes_inches, corner_label, format_map, p
 from functions.his_output import read_his_sections
 from functions.map_metrics import centerline_reference, net_along_flow_transport
 from functions.map_output import face_dim, get_face_coords, load_map_output, sort_by_time
-from functions.plotting import MM_TO_IN, apply_agu_style, terrain_colormap
+from functions.plotting import MM_TO_IN, apply_agu_style, colorbar_extend, terrain_colormap
 from functions.run_folders import HIS_FILE
 from functions.tidal_metrics import detailed_hydro_profiles
 from functions.time_windows import last_hours_mask
@@ -378,9 +378,11 @@ format_map(axn, MAP_XLIM, MAP_YLIM, show_x=False)
 panel_letter(axn, "e")
 axm = [axb, axn]
 
-cb = fig.colorbar(pc, cax=add_axes_inches(fig, LEFT_MARGIN_IN + map_w + CBAR_PAD_IN, y_bed, CBAR_W_IN, map_h))
+cb = fig.colorbar(pc, cax=add_axes_inches(fig, LEFT_MARGIN_IN + map_w + CBAR_PAD_IN, y_bed, CBAR_W_IN, map_h),
+                  extend=colorbar_extend(pc))   # triangle where the data exceed the scale
 cb.set_label("detrended bed\nlevel [m]")
-cb_n = fig.colorbar(pc_n, cax=add_axes_inches(fig, LEFT_MARGIN_IN + map_w + CBAR_PAD_IN, y_net, CBAR_W_IN, map_h), ticks=NET_TICKS)
+cb_n = fig.colorbar(pc_n, cax=add_axes_inches(fig, LEFT_MARGIN_IN + map_w + CBAR_PAD_IN, y_net, CBAR_W_IN, map_h), ticks=NET_TICKS,
+                    extend=colorbar_extend(pc_n))
 cb_n.set_label("net transport [m$^2$/s]")
 cb_n.ax.yaxis.set_major_formatter(FuncFormatter(lambda v, pos: "0" if v == 0 else f"{v:.0e}".replace("e-0", "e-")))
 

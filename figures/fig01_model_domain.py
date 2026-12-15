@@ -30,7 +30,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # repo root, one l
 
 import config
 from functions.figure_layout import add_axes_inches, format_map
-from functions.plotting import MM_TO_IN, apply_agu_style, save_agu_figure, terrain_colormap
+from functions.plotting import MM_TO_IN, apply_agu_style, colorbar_extend, save_agu_figure, terrain_colormap
 
 #%% --- SETTINGS ---
 MODEL_DIR = config.REPO_DIR / "model" / "01_Qr500_pm1_n0"
@@ -39,7 +39,7 @@ BED_SAMPLES = MODEL_DIR / "bathymetry_z_elevation.xyz"
 TIDE_BC = MODEL_DIR / "Tide_positive.bc"
 
 # Colour scale: symmetric around 0 m, so white = 0 m as in the other bed-level maps; the sea
-# basin (-15 m) falls below the scale (extend='min')
+# basin (-15 m) falls below the scale (triangle at the bottom of the colorbar)
 BED_VMIN, BED_VMAX = -10, 10
 CBAR_LABEL = "bed level [m]"
 
@@ -127,7 +127,7 @@ ax.annotate("", xy=(40_500, CHANNEL_Y), xytext=(XLIM[1] - 300, CHANNEL_Y),
 ax.text(XLIM[1] - 800, CHANNEL_Y - 1_300, "river discharge\nhydrograph",
         color=RIVER_COLOR, ha="right", va="top", linespacing=1.3, fontsize=ANNOTATION_FONT_SIZE)
 
-cb = fig.colorbar(pc, cax=cax, extend="min")
+cb = fig.colorbar(pc, cax=cax, extend=colorbar_extend(pc))   # triangle where the data exceed the scale
 cb.set_label(CBAR_LABEL)
 cb.ax.yaxis.set_major_locator(MultipleLocator(5))
 

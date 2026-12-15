@@ -68,6 +68,34 @@ def save_agu_figure(fig, path_stem, formats=('png', 'pdf'), dpi=300, transparent
     print(f"Saved {w_in * 25.4:.0f} x {h_in * 25.4:.0f} mm: {path_stem}.[{', '.join(formats)}]")
 
 
+def colorbar_extend(*mappables):
+    """'neither', 'min', 'max' or 'both': the colorbar gets a triangle at each end where the
+    visible data fall outside the colour limits (norm.vmin / norm.vmax) of the mappables.
+
+    Call after the axes limits are set: map faces (PolyCollection, e.g. from ugrid.plot) whose
+    centre lies outside the axes view are ignored. NaN / masked values are ignored.
+    """
+    below = above = False
+    for m in mappables:
+        values = np.ma.masked_invalid(np.ma.asarray(m.get_array(), dtype=float)).ravel()
+        paths = m.get_paths() if hasattr(m, 'get_paths') else []
+        if m.axes is not None and len(paths) == values.size:
+            (x0, x1), (y0, y1) = sorted(m.axes.get_xlim()), sorted(m.axes.get_ylim())
+            centres = np.array([p.vertices.mean(axis=0) for p in paths])
+            in_view = ((centres[:, 0] >= x0) & (centres[:, 0] <= x1)
+                       & (centres[:, 1] >= y0) & (centres[:, 1] <= y1))
+            values = values[in_view]
+        values = values.compressed()
+        if values.size == 0:
+            continue
+        vmin, vmax = m.norm.vmin, m.norm.vmax
+        tol = 1e-9 * abs(vmax - vmin)
+        below |= values.min() < vmin - tol
+        above |= values.max() > vmax + tol
+    return {(False, False): 'neither', (True, False): 'min',
+            (False, True): 'max', (True, True): 'both'}[(below, above)]
+
+
 def add_direct_labels(ax, curves, min_sep_frac=0.09, x_offset=6, boxed=True):
     """Label each line right of its last finite point instead of using a legend.
 
