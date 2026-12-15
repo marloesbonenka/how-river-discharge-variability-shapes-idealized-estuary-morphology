@@ -1,19 +1,23 @@
 """MORFAC sensitivity: bed-level p95 / mean / p5 along the estuary at equal morphological time.
 
 Two subsets of the Q500 pm5_n4 run, each compared at one morphological time T_mor:
-  - T_mor =  50 yr: MORFAC 5, 10, 50     (hydrodynamic time 10, 5, 1 yr)
-  - T_mor = 400 yr: MORFAC 100, 200, 400 (hydrodynamic time 4, 2, 1 yr)
+  - T_mor =  50 yr: MORFAC 5, 10, 50, 100 (hydrodynamic time 10, 5, 1, 0.5 yr)
+  - T_mor = 400 yr: MORFAC 100, 200, 400  (hydrodynamic time 4, 2, 1 yr)
+MORFAC 100 is in both subsets, linking the low-MORFAC and high-MORFAC comparisons.
 
 Map output time is hydrodynamic time, so each run is sampled at the snapshot nearest to
 t0 + T_mor / MORFAC. Runs that continued past that time are cut there (later timesteps
 are ignored). The effective morphological time of the matched snapshot,
-(t - t0 - MorStt) * MORFAC, is printed per run.
+(t - t0 - MorStt) * MORFAC, is printed per run. MORFAC 100 at T_mor = 50 yr: map output
+is every 18 days, so the nearest snapshot is day 180 (T_mor ~ 49 yr). Like the 1 January
+snapshots, it falls at base flow, about 45 days after a discharge peak (peaks at days 45,
+136, 227, 318).
 
 Layout (AGU style, Calibri 8 pt, 170 mm wide):
   - Rows    (top -> bottom): p95, mean, p5 bed level per 1 km x-bin.
   - Columns (left -> right): one per subset (T_mor).
-  - Colours: one hue family per subset, dark (lowest MORFAC = reference) -> light (highest MORFAC);
-    each line is labelled once, at its right end in the top row (MF = MORFAC); no legend.
+  - Colours: one fixed colour per MORFAC (same in both columns), each line labelled once,
+    at its right end in the top row (MF = MORFAC); no legend.
 
 Bed-level population per x-bin: as in fig05_bar_channel_elevation.py (channel = bed below
 CHANNEL_INIT_THRESHOLD at t = 0 or at the snapshot).
@@ -41,15 +45,19 @@ RUN_DIR = config.MODEL_OUTPUT_DIR / 'Q500_MORFAC'   # <MorFac>_MF_Qr500_pm5_n4[.
 
 # Subsets: (morphological time [yr], MORFAC values compared at that time)
 SUBSETS = [
-    (50,  [5, 10, 50]),
+    (50,  [5, 10, 50, 100]),
     (400, [100, 200, 400]),
 ]
-# Line colours per subset, in ascending-MORFAC order: dark (reference) -> light, with hue steps too,
-# so all pairs within a subset stay separable (OKLab dE >= 17, also under protan/deutan simulation).
-SUBSET_COLORS = [
-    ['#7f2704', '#d94801', '#f2a600'],   # brown, orange, amber
-    ['#3f007d', '#2171b5', '#2f9a50'],   # purple, blue, green
-]
+# One colour per MORFAC, the same in every panel. Within each subset all pairs stay separable
+# (OKLab dE >= 16.7, also under protan/deutan simulation).
+MF_COLOR = {
+    5:   '#7f2704',   # brown
+    10:  '#d94801',   # orange
+    50:  '#f2a600',   # amber
+    100: '#3f007d',   # purple
+    200: '#2171b5',   # blue
+    400: '#2f9a50',   # green
+}
 
 T0 = np.datetime64('2025-01-01')   # start of the map time axis (hydrodynamic time)
 DAYS_PER_YEAR = 365.25             # for converting elapsed days to (fractional) years
@@ -83,69 +91,69 @@ apply_agu_style(font_size=FONT_SIZE, title_delta=0)
 TMOR = r'$T_{\mathrm{mor}}$'
 
 #%% --- 2. RUN FOLDERS ---
-# MORFAC -> (run folder, T_mor of its subset)
-mf_wanted = {mf: t_mor for t_mor, mfs in SUBSETS for mf in mfs}
-folder_by_mf = {leading_number(f.name): f for f in scenario_runs(RUN_DIR) if leading_number(f.name) in mf_wanted}
-missing = sorted(set(mf_wanted) - set(folder_by_mf))
+# MORFAC -> run folder, and MORFAC -> T_mor values it is compared at (MORFAC 100: two)
+t_mors_by_mf = {}
+for t_mor, mfs in SUBSETS:
+    for mf in mfs:
+        t_mors_by_mf.setdefault(mf, []).append(t_mor)
+folder_by_mf = {leading_number(f.name): f for f in scenario_runs(RUN_DIR) if leading_number(f.name) in t_mors_by_mf}
+missing = sorted(set(t_mors_by_mf) - set(folder_by_mf))
 if missing:
     print(f"[WARNING] No run folder found for MORFAC {missing}")
 
 #%% --- 3. PROFILES AT T_mor ---
-results = {}   # {mf: {'profs': {metric: array}, 'date': datetime64, 't_hyd': yr, 't_mor_eff': yr}}
+results = {}   # {(t_mor, mf): {'profs': {metric: array}, 'date': datetime64, 't_hyd': yr, 't_mor_eff': yr}}
 
 for mf, folder in sorted(folder_by_mf.items()):
-    t_mor = mf_wanted[mf]
-    t_hyd_target = t_mor / mf
-    if float(t_hyd_target).is_integer():   # whole years: 1 Jan, same hydrograph phase as t0
-        target_date = np.datetime64(f"{T0.astype(object).year + int(t_hyd_target)}-01-01", 'h')
-    else:
-        target_date = T0 + np.timedelta64(int(round(t_hyd_target * DAYS_PER_YEAR * 24)), 'h')
-    print(f"\nProcessing: {folder.name}  (MORFAC {mf}, T_mor {t_mor} yr -> T_hyd {t_hyd_target:g} yr = {target_date})")
-
     ds = load_map_output(folder, ['mesh2d_mor_bl'])
     try:
         times = np.asarray(ds.time.values, dtype='datetime64[ns]')
-        if np.datetime64(times[-1], 'h') < target_date - np.timedelta64(9 * 24, 'h'):
-            print(f"  [WARNING] Run ends at {times[-1]}, before target {target_date}; "
-                  f"using its last timestep.")
-        ts_idx = nearest_time_index(times, target_date)
-        actual_dt = times[ts_idx]
-        profs = profiles_at_index(ds, ts_idx, METRICS, X_BINS, Y_RANGE, CHANNEL_INIT_THRESHOLD)
+        for t_mor in t_mors_by_mf[mf]:
+            t_hyd_target = t_mor / mf
+            if float(t_hyd_target).is_integer():   # whole years: 1 Jan, same hydrograph phase as t0
+                target_date = np.datetime64(f"{T0.astype(object).year + int(t_hyd_target)}-01-01", 'h')
+            else:
+                target_date = T0 + np.timedelta64(int(round(t_hyd_target * DAYS_PER_YEAR * 24)), 'h')
+            print(f"\nProcessing: {folder.name}  (MORFAC {mf}, T_mor {t_mor} yr -> "
+                  f"T_hyd {t_hyd_target:g} yr = {target_date})")
+            if np.datetime64(times[-1], 'h') < target_date - np.timedelta64(9 * 24, 'h'):
+                print(f"  [WARNING] Run ends at {times[-1]}, before target {target_date}; "
+                      f"using its last timestep.")
+            ts_idx = nearest_time_index(times, target_date)
+            actual_dt = times[ts_idx]
+            profs = profiles_at_index(ds, ts_idx, METRICS, X_BINS, Y_RANGE, CHANNEL_INIT_THRESHOLD)
+
+            t_hyd_days = (np.datetime64(actual_dt, 's') - np.datetime64(T0, 's')) / np.timedelta64(1, 'D')
+            t_mor_eff = max(t_hyd_days - morstt_days(folder), 0.0) * mf / DAYS_PER_YEAR
+            results[(t_mor, mf)] = {'profs': profs, 'date': actual_dt,
+                                    't_hyd': t_hyd_days / DAYS_PER_YEAR, 't_mor_eff': t_mor_eff}
+            print(f"  Snapshot {np.datetime_as_string(actual_dt, unit='D')} (index {ts_idx} of {len(times)}): "
+                  f"T_hyd = {t_hyd_days / DAYS_PER_YEAR:.3f} yr, effective T_mor = {t_mor_eff:.1f} yr")
     finally:
         ds.close()
 
-    t_hyd_days = (np.datetime64(actual_dt, 's') - np.datetime64(T0, 's')) / np.timedelta64(1, 'D')
-    t_mor_eff = max(t_hyd_days - morstt_days(folder), 0.0) * mf / DAYS_PER_YEAR
-    results[mf] = {'profs': profs, 'date': actual_dt,
-                   't_hyd': t_hyd_days / DAYS_PER_YEAR, 't_mor_eff': t_mor_eff}
-    print(f"  Snapshot {np.datetime_as_string(actual_dt, unit='D')} (index {ts_idx} of {len(times)}): "
-          f"T_hyd = {t_hyd_days / DAYS_PER_YEAR:.3f} yr, effective T_mor = {t_mor_eff:.1f} yr")
-
 print("\nSummary (MORFAC | target T_mor | snapshot | T_hyd [yr] | effective T_mor [yr]):")
-for mf, r in sorted(results.items()):
-    print(f"  {mf:>4} | {mf_wanted[mf]:>4} | {np.datetime_as_string(r['date'], unit='D')} | "
+for (t_mor, mf), r in sorted(results.items()):
+    print(f"  {mf:>4} | {t_mor:>4} | {np.datetime_as_string(r['date'], unit='D')} | "
           f"{r['t_hyd']:6.3f} | {r['t_mor_eff']:6.1f}")
 
 print("\nDifference vs. the lowest MORFAC of each subset, over all x-bins "
       "(mean |dz| / max |dz| [m]; mean signed dz [m]):")
 for t_mor, mfs in SUBSETS:
     ref = min(mfs)
-    if ref not in results:
+    if (t_mor, ref) not in results:
         continue
     for mf in sorted(mfs)[1:]:
-        if mf not in results:
+        if (t_mor, mf) not in results:
             continue
         parts = []
         for metric in METRICS:
-            dz = results[mf]['profs'][metric] - results[ref]['profs'][metric]
+            dz = results[(t_mor, mf)]['profs'][metric] - results[(t_mor, ref)]['profs'][metric]
             parts.append(f"{metric}: {np.nanmean(np.abs(dz)):.2f} / {np.nanmax(np.abs(dz)):.2f}; "
                          f"{np.nanmean(dz):+.2f}")
         print(f"  T_mor {t_mor:>3} yr, MF {mf:>3} vs MF {ref:>3} | " + " | ".join(parts))
 
 #%% --- 4. FIGURE ---
-MF_COLOR = {mf: color for (_, mfs), colors in zip(SUBSETS, SUBSET_COLORS)
-            for mf, color in zip(sorted(mfs), colors)}
-
 n_rows, n_cols = len(ROW_SPECS), len(SUBSETS)
 fig, axes = plt.subplots(
     n_rows, n_cols, figsize=(FIGURE_WIDTH_MM * MM_TO_IN, FIGURE_HEIGHT_MM * MM_TO_IN),
@@ -156,8 +164,9 @@ for r, (metric, row_label) in enumerate(ROW_SPECS):
     for c, (t_mor, mfs) in enumerate(SUBSETS):
         ax = axes[r, c]
         for mf in mfs:
-            if mf in results:
-                ax.plot(X_KM, results[mf]['profs'][metric], color=MF_COLOR[mf], linewidth=LINE_WIDTH)
+            if (t_mor, mf) in results:
+                ax.plot(X_KM, results[(t_mor, mf)]['profs'][metric], color=MF_COLOR[mf],
+                        linewidth=LINE_WIDTH)
 
         ax.set_xlim(X_BINS[0] / 1000, X_BINS[-1] / 1000)
         ax.xaxis.set_major_locator(MultipleLocator(XTICK_STEP_KM))
@@ -176,10 +185,10 @@ for r, (metric, row_label) in enumerate(ROW_SPECS):
 
 # Direct labels at the line ends, once per line (top row only; colours are the same in every row).
 # Drawn after all panels, so the shared y-limits are final. No legend.
-for c, (_, mfs) in enumerate(SUBSETS):
+for c, (t_mor, mfs) in enumerate(SUBSETS):
     metric = ROW_SPECS[LABEL_ROW][0]
-    curves = [(X_KM, results[mf]['profs'][metric], f'MF {mf}', readable_text_color(MF_COLOR[mf]))
-              for mf in mfs if mf in results]
+    curves = [(X_KM, results[(t_mor, mf)]['profs'][metric], f'MF {mf}', readable_text_color(MF_COLOR[mf]))
+              for mf in mfs if (t_mor, mf) in results]
     add_direct_labels(axes[LABEL_ROW, c], curves, min_sep_frac=0.11, x_offset=8, boxed=False)
 
 fig.align_ylabels(axes[:, 0])
